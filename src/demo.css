@@ -42,3 +42,22 @@ body { margin: 0; background: #fafafa; color: #171717; font: 16px/1.6 ui-sans-se
 .demo-faq { margin-top: 24px; padding: 16px 20px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #e5e5e5; }
 .demo-faq summary { cursor: pointer; font-weight: 600; }
 .demo-faq p { margin: 10px 0 0; color: #5c5c5c; }
+/* Opportunities page */
+.demo-opps { text-align: center; }
+.demo-opps .demo-lede { margin-bottom: 24px; }
+.demo-filters { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: #ececec; margin-bottom: 24px; }
+.demo-filters button { border: 0; background: none; padding: 8px 14px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600; color: #5c5c5c; cursor: pointer; }
+.demo-filters button span { margin-left: 6px; font-weight: 500; color: #8a8a8a; }
+.demo-filters button.is-on { background: #fff; color: #171717; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.demo-opp-list { display: grid; gap: 14px; text-align: left; }
+.demo-opp { padding: 22px 24px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #e5e5e5; display: grid; gap: 10px; justify-items: start; }
+.demo-opp-head h3 { margin: 6px 0 2px; font-size: 19px; }
+.demo-opp-meta { margin: 0; font-size: 14px; color: #8a8a8a !important; }
+.demo-opp p { margin: 0; color: #5c5c5c; }
+.demo-tag { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #f2f2f2; font-size: 12px; font-weight: 600; color: #5c5c5c; }
+.demo-opp details { width: 100%; }
+.demo-opp summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.demo-opp ul { margin: 8px 0 0; padding-left: 18px; color: #5c5c5c; font-size: 15px; }
+.demo-opp-cta { margin-top: 32px; padding: 28px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #e5e5e5; }
+.demo-opp-cta h3 { margin: 0 0 6px; }
+.demo-opp-cta p { margin: 0 0 16px; color: #5c5c5c; }
