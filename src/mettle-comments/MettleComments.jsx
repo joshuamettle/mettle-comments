@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { IconArrowUpRight, IconCheck, IconEye, IconLogin, IconMessagePlus, IconMessages, IconPlus, IconTrash, IconUserPlus, IconX } from "@tabler/icons-react";
+import { IconCheck, IconEye, IconLogin, IconMessagePlus, IconMessages, IconPlus, IconTrash, IconUserPlus, IconX } from "@tabler/icons-react";
 import { createSupabaseApi } from "./supabaseApi";
 import { makeAnchor, resolveAnchor, revealAnchor, describeElement } from "./anchor";
 import { colorFor, initials, timeAgo } from "./util";
@@ -633,9 +633,6 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
                       <div className="mc-meta">
                         {thread.comments.length > 1 && (
                           <span>{thread.comments.length - 1} {thread.comments.length === 2 ? "reply" : "replies"}</span>
-                        )}
-                        {elsewhere && (
-                          <span className="mc-goto"><IconArrowUpRight size={13} /> Go to {thread.anchor.url || thread.page}</span>
                         )}
                         {hidden && <span className="mc-goto"><IconEye size={13} /> Hidden on this view · click to show</span>}
                       </div>
