@@ -9,7 +9,7 @@ Mettle Comments runs on Supabase (database, live updates, sign-in) and sends ema
 **Google account**
 1. On the sending account, turn on 2-Step Verification, then create an **app password** (Google Account → Security → App passwords). Workspace admins can disable app passwords; if the option is missing, ask yours.
 
-**Supabase SQL Editor**: run these in order: [schema.sql](supabase/schema.sql), [mentions.sql](supabase/mentions.sql), [auth.sql](supabase/auth.sql), [sites.sql](supabase/sites.sql).
+**Supabase SQL Editor**: run these in order: [schema.sql](supabase/schema.sql), [mentions.sql](supabase/mentions.sql), [auth.sql](supabase/auth.sql), [sites.sql](supabase/sites.sql), [replies.sql](supabase/replies.sql).
 
 **Supabase Authentication**
 1. **Emails → SMTP Settings**: enable custom SMTP. Sender email = the Google account, sender name `Mettle Comments`, host `smtp.gmail.com`, port `465`, username = the Google account, password = its app password.
@@ -36,7 +36,7 @@ Open http://localhost:5173. Deploy with `vercel deploy --prod`.
 ## Using it
 
 - **Sign in** with the email you were invited with; you'll get a one-time link.
-- Press **C** (or click **Comment**) and click any element to pin a comment there. Type `@` to mention a teammate; they get an email with a link to the comment.
+- Press **C** (or click **Comment**) and click any element to pin a comment there. Type `@` to mention a teammate. @mentioned people, and on replies everyone already in the thread, get an email with a link to the comment.
 - Click a pin to reply, resolve or reopen. **Threads** lists every comment on the page.
 - The **invite** button (person with a plus) emails a teammate an invite. Click your avatar to change your name or sign out.
 

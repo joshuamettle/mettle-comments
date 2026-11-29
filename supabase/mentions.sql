@@ -87,13 +87,13 @@ security definer
 set search_path = public, extensions
 as $$
 begin
-  if cardinality(new.mentions) > 0 then
-    perform net.http_post(
-      url := 'https://jbwonjltoihajafeezyd.supabase.co/functions/v1/notify-mentions',
-      body := jsonb_build_object('comment_id', new.id),
-      headers := '{"Content-Type": "application/json"}'::jsonb
-    );
-  end if;
+  -- Called for every new comment; the function emails @mentioned people and,
+  -- on replies, everyone already in the thread.
+  perform net.http_post(
+    url := 'https://jbwonjltoihajafeezyd.supabase.co/functions/v1/notify-mentions',
+    body := jsonb_build_object('comment_id', new.id),
+    headers := '{"Content-Type": "application/json"}'::jsonb
+  );
   return new;
 end;
 $$;
