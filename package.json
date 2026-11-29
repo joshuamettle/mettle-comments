@@ -1,0 +1,42 @@
+{
+  "name": "mettle-comments",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pin comments to any element on a page and discuss them with your team",
+  "type": "module",
+  "main": "./lib/index.js",
+  "module": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./style.css": "./lib/style.css"
+  },
+  "files": [
+    "lib",
+    "supabase"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "repository": "github:joshuamettle/mettle-comments",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "vite build && vite preview --host",
+    "build:lib": "vite build --config vite.lib.config.js"
+  },
+  "peerDependencies": {
+    "@supabase/supabase-js": "^2",
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "dependencies": {
+    "@tabler/icons-react": "^3.53.0"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "@vitejs/plugin-react": "^6.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.0"
+  }
+}

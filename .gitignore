@@ -1,0 +1,9 @@
+node_modules
+dist
+data
+.env.local
+.env*.local
+.vercel
+.claude
+*.tgz
+.DS_Store
