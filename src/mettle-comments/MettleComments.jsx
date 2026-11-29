@@ -40,11 +40,12 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
 const hasState = (thread) => thread.anchor.state !== undefined && thread.anchor.state !== null;
 
-// Where a thread's pin goes right now. "hidden" also covers UI that's been removed
-// from the page but can be brought back with saved state (e.g. a closed drawer).
+// Where a thread's pin goes right now. A pin only shows on its component: if the
+// component isn't on screen (filtered out, closed drawer, other tab, removed), the
+// thread is "hidden" and listed in Threads instead of floating somewhere else.
 function locate(thread) {
   const pos = resolveAnchor(thread.anchor);
-  if (pos.detached && hasState(thread)) return { ...pos, detached: false, hidden: true };
+  if (pos.detached) return { ...pos, detached: false, hidden: true };
   return pos;
 }
 
@@ -501,7 +502,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
           return (
             <button
               key={thread.id}
-              className={`mc-pin${thread.resolved ? " is-resolved" : ""}${thread.id === openId ? " is-open" : ""}${pos.detached ? " is-detached" : ""}`}
+              className={`mc-pin${thread.resolved ? " is-resolved" : ""}${thread.id === openId ? " is-open" : ""}`}
               style={{ left: pos.x, top: pos.y, "--mc-color": colorFor(author?.id) }}
               onClick={() => (openId === thread.id ? setOpenId(null) : focusThread(thread))}
               title={`#${numberOf.get(thread.id)} · ${author?.name}`}
@@ -550,7 +551,6 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
                 members={members}
                 membersById={membersById}
                 onMentionStart={refreshMembers}
-                detached={pos.detached}
                 hidden={pos.hidden}
                 onReveal={() => reveal(openThread)}
                 onClose={() => setOpenId(null)}
@@ -714,7 +714,7 @@ function Popover({ x, y, docWidth, children }) {
   );
 }
 
-function ThreadView({ thread, number, user, members, membersById, onMentionStart, detached, hidden, onReveal, onClose, onReply, onResolve, onDeleteThread, onDeleteComment }) {
+function ThreadView({ thread, number, user, members, membersById, onMentionStart, hidden, onReveal, onClose, onReply, onResolve, onDeleteThread, onDeleteComment }) {
   const listRef = useRef(null);
   const owner = thread.comments[0]?.author;
 
@@ -738,10 +738,10 @@ function ThreadView({ thread, number, user, members, membersById, onMentionStart
           <button className="mc-icon" onClick={onClose} aria-label="Close"><IconX /></button>
         </div>
       </div>
-      {detached && <div className="mc-note">The element this was pinned to has changed. Shown at its original spot.</div>}
       {hidden && (
         <div className="mc-note">
-          This is on part of the page that's hidden right now (e.g. a closed drawer or tab).{" "}
+          What this comment is on isn't showing right now: it may be in a closed drawer, another tab or filter, or
+          it may have changed.{" "}
           <button className="mc-inline-link" onClick={onReveal}>Try to show it</button>
         </div>
       )}
