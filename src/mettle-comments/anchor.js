@@ -53,7 +53,7 @@ function readableText(el) {
 // A short fingerprint of what the element says, used to find it again even if
 // lists are filtered or reordered.
 function fingerprint(el) {
-  return readableText(el).slice(0, 80);
+  return readableText(el).slice(0, 80); // FINGERPRINT_LENGTH
 }
 
 export function describeElement(el) {
@@ -65,13 +65,65 @@ export function describeElement(el) {
   return `${tag} “${text.length > 32 ? `${text.slice(0, 32)}…` : text}”`;
 }
 
+// Compare ignoring spacing: hidden elements report their text without the gaps
+// visible ones have, and stored text is truncated.
+const FINGERPRINT_LENGTH = 80;
+const squash = (t) => t.replace(/\s+/g, "");
+// Stored text is cut at FINGERPRINT_LENGTH characters: if it was cut, the element's
+// text must start with it; if not, it must be exactly the same (so "Apply" never
+// matches "Apply now").
+const matches = (el, text) => {
+  const want = squash(text);
+  if (!want) return false;
+  const have = squash(el.innerText || el.textContent || "");
+  return text.length >= FINGERPRINT_LENGTH ? have.startsWith(want) : have === want;
+};
+
+const outsideWidget = (el) => !el.closest("[data-mettle-ui]");
+
+// The nearest surrounding container that is one of a kind on the page (e.g. the
+// card whose heading is "Calendar integration partners"). It tells repeated
+// components apart, such as the "Apply" button in every card.
+function findContext(el) {
+  const own = squash(readableText(el));
+  let node = el.parentElement;
+  for (let depth = 0; node && node !== document.body && depth < 8; depth++, node = node.parentElement) {
+    const text = fingerprint(node);
+    if (!text || squash(readableText(node)) === own) continue;
+    const tag = node.tagName.toLowerCase();
+    const twins = [...document.querySelectorAll(tag)].filter((n) => outsideWidget(n) && matches(n, text));
+    if (twins.length === 1) return { contextTag: tag, context: text };
+  }
+  return {};
+}
+
+function hasContext(el, anchor) {
+  if (!anchor.context) return true;
+  for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+    if (node.tagName.toLowerCase() === anchor.contextTag && matches(node, anchor.context)) return true;
+  }
+  return false;
+}
+
+// Every element on the page that could be this anchor's target.
+function candidates(anchor) {
+  return [...document.querySelectorAll(anchor.tag || "*")].filter(
+    (c) => outsideWidget(c) && matches(c, anchor.text) && hasContext(c, anchor),
+  );
+}
+
 export function makeAnchor(el, clientX, clientY) {
   const selector = getSelector(el);
   const rect = selector ? el.getBoundingClientRect() : null;
+  const base = selector
+    ? { tag: el.tagName.toLowerCase(), text: fingerprint(el) || undefined, ...findContext(el) }
+    : {};
+  // If identical copies remain even with context, remember which copy this was.
+  const nth = base.text ? Math.max(0, candidates(base).indexOf(el)) : undefined;
   return {
     selector,
-    tag: selector ? el.tagName.toLowerCase() : undefined,
-    text: selector ? fingerprint(el) || undefined : undefined,
+    ...base,
+    nth,
     label: describeElement(el),
     offsetX: rect && rect.width ? (clientX - rect.left) / rect.width : 0,
     offsetY: rect && rect.height ? (clientY - rect.top) / rect.height : 0,
@@ -79,14 +131,6 @@ export function makeAnchor(el, clientX, clientY) {
     pageY: clientY + window.scrollY,
   };
 }
-
-// Compare ignoring spacing: hidden elements report their text without the gaps
-// visible ones have, and stored text is truncated.
-const squash = (t) => t.replace(/\s+/g, "").slice(0, 50);
-const matches = (el, text) => {
-  const want = squash(text);
-  return want.length > 0 && squash(el.innerText || el.textContent || "") === want;
-};
 
 function findElement(anchor) {
   if (!anchor.selector) return null;
@@ -98,13 +142,13 @@ function findElement(anchor) {
   }
   // Comments made before fingerprints existed: trust the selector.
   if (!anchor.text) return el;
-  if (el && matches(el, anchor.text)) return el;
-  // The list was filtered or reordered: look for the element that says the same thing.
-  for (const candidate of document.querySelectorAll(anchor.tag || "*")) {
-    if (candidate.closest("[data-mettle-ui]")) continue;
-    if (matches(candidate, anchor.text)) return candidate;
-  }
-  return null; // not on screen right now
+  // The selector still points at the right thing (same text, same surroundings).
+  if (el && matches(el, anchor.text) && hasContext(el, anchor)) return el;
+  // The list was filtered or reordered: find that same component again. Only the
+  // instance that was commented on counts; never a look-alike elsewhere.
+  const found = candidates(anchor);
+  if (anchor.context) return found[0] ?? null;
+  return found[anchor.nth ?? 0] ?? null;
 }
 
 function isShown(el) {
