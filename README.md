@@ -42,7 +42,7 @@ Open http://localhost:5173. Deploy with `vercel deploy --prod`.
 
 ## Add it to another React app
 
-Install from the private GitHub repo (you need access to it):
+Install it straight from GitHub (no login needed):
 
 ```bash
 npm install github:joshuamettle/mettle-comments @supabase/supabase-js
