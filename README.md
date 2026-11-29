@@ -67,6 +67,23 @@ To get the latest version later, run `npm update mettle-comments`.
 | `supabaseUrl`, `supabaseKey` | – | Supabase project URL and publishable key (required) |
 | `project` | `location.host` | Keeps this site's comments apart from other sites on the same Supabase project. Use the same value on several addresses (e.g. localhost and live) to share comments between them |
 | `page` | `location.pathname` | Groups comments within a project; pass your own to share threads across URLs |
+| `getState` | – | `() => state`: the UI state needed to see what's being commented on, e.g. `{ drawer: "filters" }`. Saved with each new comment (small, JSON-safe) |
+| `restoreState` | – | `(state) => void \| Promise`: put the UI back into a saved state before a comment is shown |
+| `onNavigate` | full page load | `(url) => void`: go to a comment on another page with your router, e.g. `url => router.push(url)` |
+
+**Threads across pages and hidden UI.** The Threads panel lists comments on this page or across the whole project. Clicking one on another page takes you there and opens it. Each comment remembers its full URL (path, query and hash). For comments on UI that isn't always visible, such as drawers, modals and tabs, pass `getState` and `restoreState` so the panel can bring it back:
+
+```jsx
+const [drawer, setDrawer] = useState(null);
+
+<MettleComments
+  supabaseUrl="…" supabaseKey="…"
+  getState={() => (drawer ? { drawer } : undefined)}
+  restoreState={(state) => setDrawer(state?.drawer ?? null)}
+/>
+```
+
+Closed `<details>` sections open automatically.
 
 Each site you add it to must be in Supabase **Authentication → URL Configuration → Redirect URLs** (e.g. `https://my-prototype.vercel.app/**`) so sign-in links can return there. @mention emails link back to the site the comment was left on.
 

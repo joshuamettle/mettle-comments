@@ -1,13 +1,52 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { IconCheck, IconLogin, IconMessagePlus, IconMessages, IconPlus, IconTrash, IconUserPlus, IconX } from "@tabler/icons-react";
+import { IconArrowUpRight, IconCheck, IconEye, IconLogin, IconMessagePlus, IconMessages, IconPlus, IconTrash, IconUserPlus, IconX } from "@tabler/icons-react";
 import { createSupabaseApi } from "./supabaseApi";
-import { makeAnchor, resolveAnchor, describeElement } from "./anchor";
+import { makeAnchor, resolveAnchor, revealAnchor, describeElement } from "./anchor";
 import { colorFor, initials, timeAgo } from "./util";
 import "./styles.css";
 
 const POPOVER_WIDTH = 320;
 const DEEP_LINK_KEY = "mettle-comments:open-thread";
+const MAX_STATE_CHARS = 2000;
+
+// The address to send people back to: path + query + hash, minus our own #mc-thread link.
+function currentUrl() {
+  const hash = window.location.hash.startsWith("#mc-thread-") ? "" : window.location.hash;
+  return window.location.pathname + window.location.search + hash;
+}
+
+function pathAndQuery(url) {
+  return (url || "").split("#")[0];
+}
+
+function captureState(getState) {
+  if (!getState) return undefined;
+  try {
+    const state = getState();
+    if (state === undefined) return undefined;
+    if (JSON.stringify(state).length > MAX_STATE_CHARS) {
+      console.warn(`Mettle Comments: getState() returned more than ${MAX_STATE_CHARS} characters; not saved.`);
+      return undefined;
+    }
+    return state;
+  } catch (e) {
+    console.warn("Mettle Comments: getState() failed", e);
+    return undefined;
+  }
+}
+
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+const hasState = (thread) => thread.anchor.state !== undefined && thread.anchor.state !== null;
+
+// Where a thread's pin goes right now. "hidden" also covers UI that's been removed
+// from the page but can be brought back with saved state (e.g. a closed drawer).
+function locate(thread) {
+  const pos = resolveAnchor(thread.anchor);
+  if (pos.detached && hasState(thread)) return { ...pos, detached: false, hidden: true };
+  return pos;
+}
 
 function isTyping(target) {
   return Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"]'));
@@ -27,10 +66,20 @@ const isOurs = (el) => Boolean(el?.closest?.("[data-mettle-ui]"));
  *   same Supabase project. Defaults to the site's host (e.g. "my-prototype.vercel.app"); pass
  *   the same value on several addresses (e.g. localhost and live) to share their comments.
  * @param {string} [page] Key that groups comments within a project; defaults to location.pathname.
+ * @param {() => any} [getState] Return the UI state needed to see what's being commented on
+ *   (e.g. { drawer: "filters" }). Saved with each new comment; keep it small and JSON-safe.
+ * @param {(state: any) => void | Promise<void>} [restoreState] Put the UI back into a saved
+ *   state (open the drawer, select the tab…) before a comment is shown.
+ * @param {(url: string) => void} [onNavigate] Navigate to a comment on another page with your
+ *   router. Defaults to a normal page load.
  */
-export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
+export function MettleComments({ supabaseUrl, supabaseKey, project, page, getState, restoreState, onNavigate }) {
   const api = useMemo(() => createSupabaseApi(supabaseUrl, supabaseKey), [supabaseUrl, supabaseKey]);
-  const pageKey = page ?? window.location.pathname;
+  const [path, setPath] = useState(window.location.pathname);
+  const pageKey = page ?? path;
+  // Latest callbacks without re-running effects on every render.
+  const getStateRef = useRef(getState);
+  getStateRef.current = getState;
   const projectKey = project ?? window.location.host;
 
   const [user, setUser] = useState(null); // { id, name, email } once signed in
@@ -42,6 +91,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
   const [openId, setOpenId] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
+  const [panelScope, setPanelScope] = useState("page"); // "page" | "all"
   const [dialog, setDialog] = useState(null); // "signin" | "profile" | "invite"
   const [connected, setConnected] = useState(true);
   const [error, setError] = useState(null);
@@ -89,6 +139,19 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
     };
   }, [api]);
 
+  // Follow in-app navigation (router changes, back/forward) so pins match the page.
+  useEffect(() => {
+    const sync = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    const interval = setInterval(sync, 500);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+      clearInterval(interval);
+    };
+  }, []);
+
   // Remember a thread opened from an email link across the sign-in redirect.
   useEffect(() => {
     const match = window.location.hash.match(/^#mc-thread-([\w-]+)$/);
@@ -111,11 +174,11 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
     }
     let cancelled = false;
     const refresh = () =>
-      api.list(projectKey, pageKey).then((t) => !cancelled && setThreads(t)).catch((e) => !cancelled && fail(e));
+      api.list(projectKey).then((t) => !cancelled && setThreads(t)).catch((e) => !cancelled && fail(e));
     refresh();
     const unsubscribe = api.subscribe(
       (event) => {
-        if (event.type === "thread" && event.thread.project === projectKey && event.thread.page === pageKey) upsert(event.thread);
+        if (event.type === "thread" && event.thread.project === projectKey) upsert(event.thread);
         if (event.type === "delete") setThreads((ts) => ts.filter((t) => t.id !== event.id));
         if (event.type === "reload") refresh();
       },
@@ -131,7 +194,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
       cancelled = true;
       unsubscribe();
     };
-  }, [api, projectKey, pageKey, upsert, fail, userId]);
+  }, [api, projectKey, upsert, fail, userId]);
 
   // Teammates who can be @mentioned.
   const refreshMembers = useCallback(() => {
@@ -208,7 +271,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
       if (isOurs(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
-      setDraft({ anchor: makeAnchor(e.target, e.clientX, e.clientY) });
+      setDraft({ anchor: { ...makeAnchor(e.target, e.clientX, e.clientY), url: currentUrl(), state: captureState(getStateRef.current) } });
       setPlacing(false);
       setHover(null);
     };
@@ -271,9 +334,21 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [placing, openId, draft]);
 
-  const sorted = useMemo(() => [...threads].sort((a, b) => a.createdAt - b.createdAt), [threads]);
-  const numberOf = useMemo(() => new Map(sorted.map((t, i) => [t.id, i + 1])), [sorted]);
+  // threads holds the whole project; pins and numbers are per page.
+  const allSorted = useMemo(() => [...threads].sort((a, b) => a.createdAt - b.createdAt), [threads]);
+  const sorted = useMemo(() => allSorted.filter((t) => t.page === pageKey), [allSorted, pageKey]);
+  const numberOf = useMemo(() => {
+    const counters = new Map();
+    const map = new Map();
+    for (const t of allSorted) {
+      const n = (counters.get(t.page) || 0) + 1;
+      counters.set(t.page, n);
+      map.set(t.id, n);
+    }
+    return map;
+  }, [allSorted]);
   const openCount = sorted.filter((t) => !t.resolved).length;
+  const allOpenCount = allSorted.filter((t) => !t.resolved).length;
   const visible = sorted.filter((t) => showResolved || !t.resolved || t.id === openId);
   const openThread = sorted.find((t) => t.id === openId) || null;
 
@@ -327,8 +402,45 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
     }
   };
 
-  const focusThread = (thread) => {
+  // Show what a comment is about: restore saved UI state and open closed sections.
+  const reveal = async (thread) => {
+    if (hasState(thread) && restoreState) {
+      try {
+        await restoreState(thread.anchor.state);
+      } catch (e) {
+        console.warn("Mettle Comments: restoreState() failed", e);
+      }
+    }
+    revealAnchor(thread.anchor);
+    await nextFrame();
+    await nextFrame();
+    setLayoutTick((t) => t + 1);
+  };
+
+  const goToThread = (thread) => {
+    const url = thread.anchor.url || thread.page;
+    try {
+      sessionStorage.setItem(DEEP_LINK_KEY, thread.id);
+    } catch {
+      /* ignore */
+    }
+    if (onNavigate) {
+      deepLinked.current = false;
+      onNavigate(url);
+    } else {
+      window.location.assign(url);
+    }
+  };
+
+  const focusThread = async (thread) => {
     setDraft(null);
+    // On another page (or the same page with a different query): go there first.
+    const target = pathAndQuery(thread.anchor.url) || thread.page;
+    if (thread.page !== pageKey || (thread.anchor.url && target !== window.location.pathname + window.location.search)) {
+      goToThread(thread);
+      return;
+    }
+    if (locate(thread).hidden) await reveal(thread);
     setOpenId(thread.id);
     const { y } = resolveAnchor(thread.anchor);
     window.scrollTo({ top: Math.max(0, y - window.innerHeight / 3), behavior: "smooth" });
@@ -343,7 +455,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
     } catch {
       /* ignore */
     }
-    const thread = wanted && threads.find((t) => t.id === wanted);
+    const thread = wanted && sorted.find((t) => t.id === wanted);
     if (!thread) return;
     try {
       sessionStorage.removeItem(DEEP_LINK_KEY);
@@ -353,7 +465,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
     deepLinked.current = true;
     setTimeout(() => focusThread(thread), 300);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threads]);
+  }, [sorted]);
 
   const saveName = async (name) => {
     try {
@@ -383,7 +495,8 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
     <div data-mettle-ui className="mc-root">
       <div className="mc-layer">
         {visible.map((thread) => {
-          const pos = resolveAnchor(thread.anchor);
+          const pos = locate(thread);
+          if (pos.hidden) return null; // e.g. inside a closed drawer: listed in Threads instead
           const author = thread.comments[0]?.author;
           return (
             <button
@@ -427,7 +540,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
         )}
 
         {openThread && !draft && (() => {
-          const pos = resolveAnchor(openThread.anchor);
+          const pos = locate(openThread);
           return (
             <Popover x={pos.x} y={pos.y} docWidth={docWidth}>
               <ThreadView
@@ -438,6 +551,8 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
                 membersById={membersById}
                 onMentionStart={refreshMembers}
                 detached={pos.detached}
+                hidden={pos.hidden}
+                onReveal={() => reveal(openThread)}
                 onClose={() => setOpenId(null)}
                 onReply={(body, mentions) => reply(openThread.id, body, mentions)}
                 onResolve={(r) => setResolved(openThread, r)}
@@ -460,44 +575,83 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
         </>
       )}
 
-      {panelOpen && (
-        <aside className="mc-panel">
-          <header>
-            <div>
+      {panelOpen && (() => {
+        // "All pages": this page first, then the others alphabetically, so each page's threads sit together.
+        const scoped =
+          panelScope === "all"
+            ? [...allSorted].sort((a, b) =>
+                a.page === b.page
+                  ? a.createdAt - b.createdAt
+                  : a.page === pageKey ? -1 : b.page === pageKey ? 1 : a.page.localeCompare(b.page),
+              )
+            : sorted;
+        const list = scoped.filter((t) => showResolved || !t.resolved);
+        const resolvedCount = (panelScope === "all" ? allSorted : sorted).filter((t) => t.resolved).length;
+        let lastPage = null;
+        return (
+          <aside className="mc-panel">
+            <header>
               <strong>Comments</strong>
-              <span className="mc-muted"> · {openCount} open</span>
+              <button className="mc-icon" onClick={() => setPanelOpen(false)} aria-label="Close"><IconX /></button>
+            </header>
+            <div className="mc-tabs" role="tablist">
+              <button role="tab" aria-selected={panelScope === "page"} className={panelScope === "page" ? "is-on" : ""} onClick={() => setPanelScope("page")}>
+                This page <span>{openCount}</span>
+              </button>
+              <button role="tab" aria-selected={panelScope === "all"} className={panelScope === "all" ? "is-on" : ""} onClick={() => setPanelScope("all")}>
+                All pages <span>{allOpenCount}</span>
+              </button>
             </div>
-            <button className="mc-icon" onClick={() => setPanelOpen(false)} aria-label="Close"><IconX /></button>
-          </header>
-          <label className="mc-toggle">
-            <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
-            Show resolved ({sorted.length - openCount})
-          </label>
-          <ul>
-            {sorted.filter((t) => showResolved || !t.resolved).map((thread) => {
-              const first = thread.comments[0];
-              const last = thread.comments[thread.comments.length - 1];
-              return (
-                <li key={thread.id}>
-                  <button className={thread.id === openId ? "is-active" : ""} onClick={() => focusThread(thread)}>
-                    <div className="mc-row">
-                      <Avatar author={first.author} />
-                      <strong>{first.author.name}</strong>
-                      <span className="mc-muted">#{numberOf.get(thread.id)} · {timeAgo(last.createdAt)}</span>
-                      {thread.resolved && <span className="mc-badge">Resolved</span>}
-                    </div>
-                    <p>{first.body}</p>
-                    {thread.comments.length > 1 && (
-                      <span className="mc-muted">{thread.comments.length - 1} {thread.comments.length === 2 ? "reply" : "replies"}</span>
+            <label className="mc-toggle">
+              <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
+              Show resolved ({resolvedCount})
+            </label>
+            <ul>
+              {list.map((thread) => {
+                const first = thread.comments[0];
+                const last = thread.comments[thread.comments.length - 1];
+                const elsewhere = thread.page !== pageKey;
+                const hidden = !elsewhere && locate(thread).hidden;
+                const heading = panelScope === "all" && thread.page !== lastPage ? thread.page : null;
+                lastPage = thread.page;
+                return (
+                  <li key={thread.id}>
+                    {heading && (
+                      <div className="mc-page-heading">
+                        {heading}
+                        {heading === pageKey && <span className="mc-muted"> · this page</span>}
+                      </div>
                     )}
-                  </button>
+                    <button className={thread.id === openId ? "is-active" : ""} onClick={() => focusThread(thread)}>
+                      <div className="mc-row">
+                        <Avatar author={first.author} />
+                        <strong>{first.author.name}</strong>
+                        <span className="mc-muted">#{numberOf.get(thread.id)} · {timeAgo(last.createdAt)}</span>
+                        {thread.resolved && <span className="mc-badge">Resolved</span>}
+                      </div>
+                      <p>{first.body}</p>
+                      <div className="mc-meta">
+                        {thread.comments.length > 1 && (
+                          <span>{thread.comments.length - 1} {thread.comments.length === 2 ? "reply" : "replies"}</span>
+                        )}
+                        {elsewhere && (
+                          <span className="mc-goto"><IconArrowUpRight size={13} /> Go to {thread.anchor.url || thread.page}</span>
+                        )}
+                        {hidden && <span className="mc-goto"><IconEye size={13} /> Hidden on this view · click to show</span>}
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+              {list.length === 0 && (
+                <li className="mc-empty">
+                  {panelScope === "all" ? "No comments in this project yet." : "No comments on this page yet."} Press <kbd>C</kbd> and click anywhere on the page.
                 </li>
-              );
-            })}
-            {sorted.length === 0 && <li className="mc-empty">No comments yet. Press <kbd>C</kbd> and click anywhere on the page.</li>}
-          </ul>
-        </aside>
-      )}
+              )}
+            </ul>
+          </aside>
+        );
+      })()}
 
       <div className="mc-toolbar">
         {user ? (
@@ -563,7 +717,7 @@ function Popover({ x, y, docWidth, children }) {
   );
 }
 
-function ThreadView({ thread, number, user, members, membersById, onMentionStart, detached, onClose, onReply, onResolve, onDeleteThread, onDeleteComment }) {
+function ThreadView({ thread, number, user, members, membersById, onMentionStart, detached, hidden, onReveal, onClose, onReply, onResolve, onDeleteThread, onDeleteComment }) {
   const listRef = useRef(null);
   const owner = thread.comments[0]?.author;
 
@@ -588,6 +742,12 @@ function ThreadView({ thread, number, user, members, membersById, onMentionStart
         </div>
       </div>
       {detached && <div className="mc-note">The element this was pinned to has changed. Shown at its original spot.</div>}
+      {hidden && (
+        <div className="mc-note">
+          This is on part of the page that's hidden right now (e.g. a closed drawer or tab).{" "}
+          <button className="mc-inline-link" onClick={onReveal}>Try to show it</button>
+        </div>
+      )}
       {thread.resolved && (
         <div className="mc-note">Resolved{thread.resolvedBy ? ` by ${thread.resolvedBy.name}` : ""}</div>
       )}

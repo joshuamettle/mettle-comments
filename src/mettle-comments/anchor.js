@@ -59,26 +59,48 @@ export function makeAnchor(el, clientX, clientY) {
   };
 }
 
-// Returns document coordinates. Falls back to the original click position
-// when the element has moved out of the page or been removed.
-export function resolveAnchor(anchor) {
-  if (anchor.selector) {
-    let el = null;
-    try {
-      el = document.querySelector(anchor.selector);
-    } catch {
-      /* invalid selector */
-    }
-    if (el) {
-      const r = el.getBoundingClientRect();
-      if (r.width || r.height) {
-        return {
-          x: r.left + window.scrollX + anchor.offsetX * r.width,
-          y: r.top + window.scrollY + anchor.offsetY * r.height,
-          detached: false,
-        };
-      }
-    }
+function findElement(anchor) {
+  if (!anchor.selector) return null;
+  try {
+    return document.querySelector(anchor.selector);
+  } catch {
+    return null; // invalid selector
   }
-  return { x: anchor.pageX, y: anchor.pageY, detached: Boolean(anchor.selector) };
+}
+
+function isShown(el) {
+  const r = el.getBoundingClientRect();
+  return (r.width > 0 || r.height > 0) && el.getClientRects().length > 0;
+}
+
+// Returns document coordinates.
+//   hidden:   the element exists but isn't visible right now (e.g. a closed drawer)
+//   detached: the element is gone; the pin falls back to its original click position
+export function resolveAnchor(anchor) {
+  const el = findElement(anchor);
+  if (el && isShown(el)) {
+    const r = el.getBoundingClientRect();
+    return {
+      x: r.left + window.scrollX + anchor.offsetX * r.width,
+      y: r.top + window.scrollY + anchor.offsetY * r.height,
+      detached: false,
+      hidden: false,
+    };
+  }
+  return { x: anchor.pageX, y: anchor.pageY, detached: !el && Boolean(anchor.selector), hidden: Boolean(el) };
+}
+
+// Opens any closed <details> sections around the anchored element.
+// Returns true if something was opened.
+export function revealAnchor(anchor) {
+  let node = findElement(anchor);
+  let opened = false;
+  while (node) {
+    if (node.tagName === "DETAILS" && !node.open) {
+      node.open = true;
+      opened = true;
+    }
+    node = node.parentElement;
+  }
+  return opened;
 }

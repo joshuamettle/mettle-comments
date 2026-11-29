@@ -95,10 +95,9 @@ export function createSupabaseApi(url, key) {
       return data;
     },
 
-    async list(project, page) {
-      const rows = check(
-        await db.from("threads").select(THREAD_SELECT).eq("project", project).eq("page", page).order("created_at"),
-      );
+    // Every thread in the project, across all pages.
+    async list(project) {
+      const rows = check(await db.from("threads").select(THREAD_SELECT).eq("project", project).order("created_at"));
       return rows.map(toThread).filter((t) => t.comments.length > 0);
     },
 

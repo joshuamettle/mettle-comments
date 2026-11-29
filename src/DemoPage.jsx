@@ -1,16 +1,70 @@
 // A sample page to comment on. Replace it with your own app, or render
 // <MettleComments /> inside an existing React app instead.
-export function DemoPage() {
+export function DemoPage({ drawer, setDrawer }) {
+  const onTeam = window.location.pathname.startsWith("/team");
   return (
     <div className="demo">
       <nav className="demo-nav">
-        <span className="demo-logo">Lumen</span>
+        <a href="/" className="demo-logo">Lumen</a>
         <div>
-          <a href="#features">Features</a>
-          <a href="#pricing">Pricing</a>
-          <a href="#pricing" className="demo-btn small">Get started</a>
+          <a href="/#features">Features</a>
+          <a href="/#pricing">Pricing</a>
+          <a href="/team">Team</a>
+          <button className="demo-btn small" onClick={() => setDrawer("signup")}>Get started</button>
         </div>
       </nav>
+
+      {drawer && (
+        <>
+          <div className="demo-scrim" onClick={() => setDrawer(null)} />
+          <aside className="demo-drawer" aria-label="Sign-up drawer">
+            <button className="demo-close" onClick={() => setDrawer(null)} aria-label="Close">×</button>
+            <h3>Start your free trial</h3>
+            <p>14 days free. No card needed.</p>
+            <label>Work email<input placeholder="you@company.com" /></label>
+            <label>Team size<select><option>Just me</option><option>2–10</option><option>11–50</option></select></label>
+            <button className="demo-btn">Create account</button>
+            <p className="demo-fine">By continuing you agree to the terms.</p>
+          </aside>
+        </>
+      )}
+
+      {onTeam ? <TeamPage /> : <HomePage setDrawer={setDrawer} />}
+
+      <footer className="demo-footer">© 2026 Lumen (sample page for Mettle Comments)</footer>
+    </div>
+  );
+}
+
+function TeamPage() {
+  const people = [
+    ["Ava Chen", "Product"],
+    ["Ben Ortiz", "Design"],
+    ["Chloe Park", "Engineering"],
+    ["Dev Mehta", "Marketing"],
+  ];
+  return (
+    <section className="demo-features">
+      <h2>The team behind Lumen</h2>
+      <div className="demo-grid">
+        {people.map(([name, role]) => (
+          <article key={name}>
+            <h3>{name}</h3>
+            <p>{role}</p>
+          </article>
+        ))}
+      </div>
+      <details className="demo-faq">
+        <summary>Are you hiring?</summary>
+        <p>Yes. We're looking for a senior designer and a support lead.</p>
+      </details>
+    </section>
+  );
+}
+
+function HomePage({ setDrawer }) {
+  return (
+    <>
 
       <header className="demo-hero">
         <p className="demo-eyebrow">Homepage draft · v3</p>
@@ -20,7 +74,7 @@ export function DemoPage() {
           organising and more time doing.
         </p>
         <div className="demo-cta">
-          <a href="#pricing" className="demo-btn">Start free trial</a>
+          <button className="demo-btn" onClick={() => setDrawer("signup")}>Start free trial</button>
           <a href="#features" className="demo-btn ghost">See how it works</a>
         </div>
         <div className="demo-shot" aria-label="Product screenshot placeholder">
@@ -71,7 +125,6 @@ export function DemoPage() {
         </div>
       </section>
 
-      <footer className="demo-footer">© 2026 Lumen (sample page for Mettle Comments)</footer>
-    </div>
+    </>
   );
 }

@@ -30,3 +30,15 @@ body { margin: 0; background: #fafafa; color: #171717; font: 16px/1.6 ui-sans-se
 .demo-price { font-size: 36px; font-weight: 800; color: #171717 !important; margin: 4px 0 8px !important; }
 .demo-price span { font-size: 15px; font-weight: 500; color: #5c5c5c; }
 .demo-footer { margin-top: 72px; text-align: center; color: #8a8a8a; font-size: 14px; }
+.demo button.demo-btn { border: 0; cursor: pointer; font: inherit; }
+.demo-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.25); z-index: 50; }
+.demo-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100%); z-index: 51; background: #fff; padding: 28px 24px; box-shadow: -20px 0 40px rgb(0 0 0 / 0.12); display: flex; flex-direction: column; gap: 14px; }
+.demo-drawer h3 { margin: 8px 0 0; font-size: 22px; }
+.demo-drawer p { margin: 0; color: #5c5c5c; }
+.demo-drawer label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.demo-drawer input, .demo-drawer select { font: inherit; padding: 10px 12px; border: 1px solid #e5e5e5; border-radius: 10px; }
+.demo-close { position: absolute; top: 14px; right: 16px; border: 0; background: none; font-size: 24px; cursor: pointer; color: #5c5c5c; }
+.demo-fine { font-size: 12px; }
+.demo-faq { margin-top: 24px; padding: 16px 20px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #e5e5e5; }
+.demo-faq summary { cursor: pointer; font-weight: 600; }
+.demo-faq p { margin: 10px 0 0; color: #5c5c5c; }
