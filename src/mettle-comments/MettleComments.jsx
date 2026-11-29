@@ -254,6 +254,23 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [togglePlacing, dialog]);
 
+  // Clicking anywhere outside Mettle Comments closes the open thread. A new
+  // comment closes too, unless something has been typed in it.
+  useEffect(() => {
+    if (placing || (!openId && !draft)) return;
+    const onDown = (e) => {
+      if (isOurs(e.target)) return;
+      if (draft) {
+        const typed = document.querySelector("[data-mettle-ui] .mc-pop textarea")?.value.trim();
+        if (!typed) setDraft(null);
+      } else {
+        setOpenId(null);
+      }
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [placing, openId, draft]);
+
   const sorted = useMemo(() => [...threads].sort((a, b) => a.createdAt - b.createdAt), [threads]);
   const numberOf = useMemo(() => new Map(sorted.map((t, i) => [t.id, i + 1])), [sorted]);
   const openCount = sorted.filter((t) => !t.resolved).length;
