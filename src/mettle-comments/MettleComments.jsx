@@ -726,10 +726,10 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
                         <Avatar author={first.author} />
                         <strong>{first.author.name}</strong>
                         <span className="mc-muted">#{numberOf.get(thread.id)} · {timeAgo(last.createdAt)}</span>
-                        {isUnread(thread) && <span className="mc-badge mc-new">New</span>}
+                        {isUnread(thread) && <i className="mc-new-dot" aria-label="New" />}
                         {thread.resolved && <span className="mc-badge">Resolved</span>}
                       </div>
-                      <p className={isUnread(thread) ? "is-unread" : ""}>{first.body}</p>
+                      <p>{first.body}</p>
                       <div className="mc-meta">
                         {thread.comments.length > 1 && (
                           <span>{thread.comments.length - 1} {thread.comments.length === 2 ? "reply" : "replies"}</span>
@@ -869,7 +869,7 @@ function ThreadView({ thread, number, newSince, user, members, membersById, onMe
               <strong>{c.author.name}</strong>
               <span className="mc-muted">{timeAgo(c.createdAt)}</span>
               {newSince !== null && newSince !== undefined && c.author.id !== user?.id && c.createdAt > newSince && (
-                <span className="mc-badge mc-new">New</span>
+                <i className="mc-new-dot" aria-label="New" />
               )}
               {i > 0 && user && c.author.id === user.id && (
                 <button className="mc-link" onClick={() => onDeleteComment(c)}>Delete</button>
