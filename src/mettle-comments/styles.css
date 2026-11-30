@@ -205,3 +205,9 @@ html.mc-placing .mc-root .mc-toolbar, html.mc-placing .mc-root .mc-toolbar * { c
 .mc-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-left: 30px; color: var(--mc-muted); font-size: 12px; }
 .mc-goto { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mc-inline-link { border: 0; padding: 0; background: none; text-decoration: underline; color: var(--mc-fg) !important; font-size: 12px; }
+
+/* Teammates on this page, next to your own avatar */
+.mc-viewers { display: flex; align-items: center; padding-left: 6px; }
+.mc-viewers .mc-avatar { width: 28px; height: 28px; font-size: 11px; margin-left: -8px; box-shadow: 0 0 0 2px var(--mc-ink); }
+.mc-viewers .mc-avatar:first-child { margin-left: 0; }
+.mc-viewers .mc-more { background: #5c5c63; }

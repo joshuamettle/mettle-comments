@@ -142,6 +142,36 @@ export function createSupabaseApi(url, key) {
       return getThread(threadId);
     },
 
+    // Who else is here right now. Joins a live channel for the project, shares
+    // { id, name, page } and calls onChange with everyone connected (one entry per
+    // person, however many tabs they have open). Nothing is stored.
+    presence(project, me, onChange) {
+      const channel = db.channel(`presence:${project}`, { config: { presence: { key: me.id } } });
+      let current = { id: me.id, name: me.name, page: me.page };
+      const emit = () => {
+        const people = Object.entries(channel.presenceState()).map(([id, metas]) => ({
+          id,
+          name: metas[metas.length - 1]?.name,
+          pages: [...new Set(metas.map((m) => m.page))],
+        }));
+        onChange(people);
+      };
+      channel
+        .on("presence", { event: "sync" }, emit)
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") channel.track(current);
+        });
+      return {
+        update(changes) {
+          current = { ...current, ...changes };
+          channel.track(current);
+        },
+        leave() {
+          db.removeChannel(channel);
+        },
+      };
+    },
+
     // Any change to a thread or its comments refetches that thread so every
     // viewer gets the same complete shape the widget renders.
     subscribe(onEvent, { onOpen, onError } = {}) {
