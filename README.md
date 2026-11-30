@@ -9,7 +9,7 @@ Mettle Comments runs on Supabase (database, live updates, sign-in) and sends ema
 **Google account**
 1. On the sending account, turn on 2-Step Verification, then create an **app password** (Google Account → Security → App passwords). Workspace admins can disable app passwords; if the option is missing, ask yours.
 
-**Supabase SQL Editor**: run these in order: [schema.sql](supabase/schema.sql), [mentions.sql](supabase/mentions.sql), [auth.sql](supabase/auth.sql), [sites.sql](supabase/sites.sql), [replies.sql](supabase/replies.sql).
+**Supabase SQL Editor**: run these in order: [schema.sql](supabase/schema.sql), [mentions.sql](supabase/mentions.sql), [auth.sql](supabase/auth.sql), [sites.sql](supabase/sites.sql), [replies.sql](supabase/replies.sql), [reads.sql](supabase/reads.sql).
 
 **Supabase Authentication**
 1. **Emails → SMTP Settings**: enable custom SMTP. Sender email = the Google account, sender name `Mettle Comments`, host `smtp.gmail.com`, port `465`, username = the Google account, password = its app password.
