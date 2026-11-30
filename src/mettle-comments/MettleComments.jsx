@@ -100,6 +100,8 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
   const [members, setMembers] = useState([]);
   const [presencePeople, setPresencePeople] = useState([]); // everyone connected to the project
   const [viewers, setViewers] = useState([]); // teammates on this site address right now
+  const [reads, setReads] = useState(null); // Map(threadId -> last read ms); null = not tracked
+  const [seenBefore, setSeenBefore] = useState(null); // { threadId, at }: read time when the open thread was opened
   const presenceRef = useRef(null);
   const deepLinked = useRef(false);
 
@@ -395,6 +397,55 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
   const visible = sorted.filter((t) => showResolved || !t.resolved || t.id === openId);
   const openThread = sorted.find((t) => t.id === openId) || null;
 
+  // "New": someone else commented since you last opened the thread.
+  const isUnread = (thread) => {
+    if (!reads || !userId) return false;
+    let latest = 0;
+    for (const c of thread.comments) if (c.author.id !== userId && c.createdAt > latest) latest = c.createdAt;
+    if (!latest) return false;
+    const read = reads.get(thread.id);
+    return read === undefined || read < latest;
+  };
+  const anyUnread = allSorted.some(isUnread);
+
+  // Load read markers for this person.
+  useEffect(() => {
+    if (!userId) {
+      setReads(null);
+      return;
+    }
+    let alive = true;
+    api.listReads().then((map) => alive && setReads(map));
+    return () => {
+      alive = false;
+    };
+  }, [api, userId]);
+
+  // Opening a thread marks it read (and again if new replies arrive while it's open).
+  // The "New" labels inside it stay until it's closed.
+  const readsReady = reads !== null;
+  const openLength = openThread?.comments.length;
+  useEffect(() => {
+    if (!openId) {
+      setSeenBefore(null);
+      return;
+    }
+    if (!readsReady) return;
+    setSeenBefore((prev) => (prev?.threadId === openId ? prev : { threadId: openId, at: reads.get(openId) ?? 0 }));
+    api.markRead(openId).then((at) => {
+      if (at) setReads((m) => new Map(m).set(openId, at));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, openId, openLength, readsReady]);
+
+  const markAllRead = (list) => {
+    for (const t of list.filter(isUnread)) {
+      api.markRead(t.id).then((at) => {
+        if (at) setReads((m) => new Map(m).set(t.id, at));
+      });
+    }
+  };
+
   // Actions ---------------------------------------------------------------
   const postThread = async (body, mentions) => {
     try {
@@ -544,7 +595,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
           return (
             <button
               key={thread.id}
-              className={`mc-pin${thread.resolved ? " is-resolved" : ""}${thread.id === openId ? " is-open" : ""}`}
+              className={`mc-pin${thread.resolved ? " is-resolved" : ""}${thread.id === openId ? " is-open" : ""}${isUnread(thread) ? " is-unread" : ""}`}
               style={{ left: pos.x, top: pos.y, "--mc-color": colorFor(author?.id) }}
               onClick={() => (openId === thread.id ? setOpenId(null) : focusThread(thread))}
               title={`#${numberOf.get(thread.id)} · ${author?.name}`}
@@ -588,6 +639,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
             <Popover x={pos.x} y={pos.y} docWidth={docWidth}>
               <ThreadView
                 thread={openThread}
+                newSince={seenBefore?.threadId === openThread.id ? seenBefore.at : null}
                 number={numberOf.get(openThread.id)}
                 user={user}
                 members={members}
@@ -644,10 +696,15 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
                 All pages <span>{allOpenCount}</span>
               </button>
             </div>
-            <label className="mc-toggle">
-              <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
-              Show resolved ({resolvedCount})
-            </label>
+            <div className="mc-toggle">
+              <label>
+                <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
+                Show resolved ({resolvedCount})
+              </label>
+              {list.some(isUnread) && (
+                <button className="mc-link" onClick={() => markAllRead(list)}>Mark all read</button>
+              )}
+            </div>
             <ul>
               {list.map((thread) => {
                 const first = thread.comments[0];
@@ -669,9 +726,10 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
                         <Avatar author={first.author} />
                         <strong>{first.author.name}</strong>
                         <span className="mc-muted">#{numberOf.get(thread.id)} · {timeAgo(last.createdAt)}</span>
+                        {isUnread(thread) && <span className="mc-badge mc-new">New</span>}
                         {thread.resolved && <span className="mc-badge">Resolved</span>}
                       </div>
-                      <p>{first.body}</p>
+                      <p className={isUnread(thread) ? "is-unread" : ""}>{first.body}</p>
                       <div className="mc-meta">
                         {thread.comments.length > 1 && (
                           <span>{thread.comments.length - 1} {thread.comments.length === 2 ? "reply" : "replies"}</span>
@@ -702,6 +760,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
             <button className={`mc-tool${panelOpen ? " is-on" : ""}`} onClick={() => setPanelOpen((p) => !p)} title="All comments on this page">
               <IconMessages />
               Threads <span className="mc-count">{openCount}</span>
+              {anyUnread && <i className="mc-unread-dot" aria-label="New comments" />}
             </button>
             <button className="mc-tool mc-tool-icon" onClick={() => setDialog("invite")} title="Invite a teammate" aria-label="Invite a teammate">
               <IconUserPlus />
@@ -768,7 +827,7 @@ function Popover({ x, y, docWidth, children }) {
   );
 }
 
-function ThreadView({ thread, number, user, members, membersById, onMentionStart, hidden, onReveal, onClose, onReply, onResolve, onDeleteThread, onDeleteComment }) {
+function ThreadView({ thread, number, newSince, user, members, membersById, onMentionStart, hidden, onReveal, onClose, onReply, onResolve, onDeleteThread, onDeleteComment }) {
   const listRef = useRef(null);
   const owner = thread.comments[0]?.author;
 
@@ -809,6 +868,9 @@ function ThreadView({ thread, number, user, members, membersById, onMentionStart
               <Avatar author={c.author} />
               <strong>{c.author.name}</strong>
               <span className="mc-muted">{timeAgo(c.createdAt)}</span>
+              {newSince !== null && newSince !== undefined && c.author.id !== user?.id && c.createdAt > newSince && (
+                <span className="mc-badge mc-new">New</span>
+              )}
               {i > 0 && user && c.author.id === user.id && (
                 <button className="mc-link" onClick={() => onDeleteComment(c)}>Delete</button>
               )}

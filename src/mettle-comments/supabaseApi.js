@@ -142,6 +142,20 @@ export function createSupabaseApi(url, key) {
       return getThread(threadId);
     },
 
+    // When this person last read each thread: Map(threadId -> ms). Returns null if
+    // read tracking isn't set up in the database yet (supabase/reads.sql).
+    async listReads() {
+      const { data, error } = await db.from("thread_reads").select("thread_id, read_at");
+      if (error) return null;
+      return new Map(data.map((r) => [r.thread_id, Date.parse(r.read_at)]));
+    },
+
+    async markRead(threadId) {
+      const { data, error } = await db.rpc("mark_thread_read", { p_thread: threadId });
+      if (error) return null;
+      return Date.parse(data);
+    },
+
     // Who else is here right now. Joins a live channel for the project, shares
     // { id, name, origin, page } and calls onChange with everyone connected (one entry per
     // person, however many tabs they have open). Nothing is stored.
