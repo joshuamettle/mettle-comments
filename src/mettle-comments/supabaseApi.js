@@ -143,16 +143,17 @@ export function createSupabaseApi(url, key) {
     },
 
     // Who else is here right now. Joins a live channel for the project, shares
-    // { id, name, page } and calls onChange with everyone connected (one entry per
+    // { id, name, origin, page } and calls onChange with everyone connected (one entry per
     // person, however many tabs they have open). Nothing is stored.
     presence(project, me, onChange) {
       const channel = db.channel(`presence:${project}`, { config: { presence: { key: me.id } } });
-      let current = { id: me.id, name: me.name, page: me.page };
+      let current = { id: me.id, name: me.name, origin: me.origin, page: me.page };
       const emit = () => {
         const people = Object.entries(channel.presenceState()).map(([id, metas]) => ({
           id,
           name: metas[metas.length - 1]?.name,
-          pages: [...new Set(metas.map((m) => m.page))],
+          // One entry per tab: where each tab is (site address + page).
+          places: metas.map((m) => ({ origin: m.origin, page: m.page })),
         }));
         onChange(people);
       };

@@ -99,7 +99,7 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
   const [, setLayoutTick] = useState(0);
   const [members, setMembers] = useState([]);
   const [presencePeople, setPresencePeople] = useState([]); // everyone connected to the project
-  const [viewers, setViewers] = useState([]); // teammates on this page right now
+  const [viewers, setViewers] = useState([]); // teammates on this site address right now
   const presenceRef = useRef(null);
   const deepLinked = useRef(false);
 
@@ -200,14 +200,14 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
     };
   }, [api, projectKey, upsert, fail, userId]);
 
-  // Presence: who else is on this page right now (shown in the toolbar).
+  // Presence: who else is on this site address right now, on any page (shown in the toolbar).
   const userName = user?.name;
   useEffect(() => {
     if (!userId) {
       setViewers([]);
       return;
     }
-    const presence = api.presence(projectKey, { id: userId, name: userName, page: pageKey }, (people) => {
+    const presence = api.presence(projectKey, { id: userId, name: userName, origin: window.location.origin, page: pageKey }, (people) => {
       setPresencePeople(people);
     });
     presenceRef.current = presence;
@@ -223,7 +223,20 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
     presenceRef.current?.update({ page: pageKey, name: userName });
   }, [pageKey, userName]);
   useEffect(() => {
-    setViewers(presencePeople.filter((p) => p.id !== userId && p.pages.includes(pageKey)));
+    const origin = window.location.origin;
+    setViewers(
+      presencePeople
+        .filter((p) => p.id !== userId)
+        .map((p) => {
+          const here = p.places.filter((place) => place.origin === origin);
+          if (!here.length) return null;
+          // Prefer the tab on your page, if they have one.
+          const place = here.find((h) => h.page === pageKey) || here[here.length - 1];
+          return { id: p.id, name: p.name, page: place.page, samePage: place.page === pageKey };
+        })
+        .filter(Boolean)
+        .sort((a, b) => Number(b.samePage) - Number(a.samePage)),
+    );
   }, [presencePeople, userId, pageKey]);
 
   // Teammates who can be @mentioned.
@@ -696,8 +709,8 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
             {viewers.length > 0 && (
               <div
                 className="mc-viewers"
-                title={`Also here: ${viewers.map((v) => v.name).join(", ")}`}
-                aria-label={`Also on this page: ${viewers.map((v) => v.name).join(", ")}`}
+                title={viewers.map((v) => `${v.name} · ${v.samePage ? "on this page" : `on ${v.page}`}`).join("\n")}
+                aria-label={`Also here: ${viewers.map((v) => `${v.name}, ${v.samePage ? "on this page" : `on ${v.page}`}`).join("; ")}`}
               >
                 {viewers.slice(0, 3).map((v) => (
                   <Avatar key={v.id} author={v} />
