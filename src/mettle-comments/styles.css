@@ -217,11 +217,9 @@ html.mc-placing .mc-root .mc-toolbar, html.mc-placing .mc-root .mc-toolbar * { c
   content: ""; position: absolute; top: -4px; left: -4px; width: 11px; height: 11px; border-radius: 50%;
   background: #17171a; border: 2px solid #fff;
 }
-.mc-badge.mc-new { background: var(--mc-fg); color: var(--mc-bg); font-weight: 600; }
-.mc-comments .mc-badge.mc-new { margin-left: 0; }
-.mc-panel li p.is-unread { font-weight: 600; }
 .mc-toggle label { display: flex; align-items: center; gap: 6px; }
 .mc-toggle .mc-link { margin-left: 0; font-size: 12px; }
 .mc-tool { position: relative; }
 .mc-unread-dot { position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--mc-ink); }
 .mc-tool.is-on .mc-unread-dot { background: #17171a; box-shadow: 0 0 0 2px #fff; }
+.mc-new-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--mc-fg); }
