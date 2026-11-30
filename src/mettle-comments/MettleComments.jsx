@@ -98,6 +98,9 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
   const [error, setError] = useState(null);
   const [, setLayoutTick] = useState(0);
   const [members, setMembers] = useState([]);
+  const [presencePeople, setPresencePeople] = useState([]); // everyone connected to the project
+  const [viewers, setViewers] = useState([]); // teammates on this page right now
+  const presenceRef = useRef(null);
   const deepLinked = useRef(false);
 
   const upsert = useCallback((thread) => {
@@ -196,6 +199,32 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
       unsubscribe();
     };
   }, [api, projectKey, upsert, fail, userId]);
+
+  // Presence: who else is on this page right now (shown in the toolbar).
+  const userName = user?.name;
+  useEffect(() => {
+    if (!userId) {
+      setViewers([]);
+      return;
+    }
+    const presence = api.presence(projectKey, { id: userId, name: userName, page: pageKey }, (people) => {
+      setPresencePeople(people);
+    });
+    presenceRef.current = presence;
+    return () => {
+      presence.leave();
+      presenceRef.current = null;
+    };
+    // Re-join only when the person or project changes; page and name changes are updates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, projectKey, userId]);
+
+  useEffect(() => {
+    presenceRef.current?.update({ page: pageKey, name: userName });
+  }, [pageKey, userName]);
+  useEffect(() => {
+    setViewers(presencePeople.filter((p) => p.id !== userId && p.pages.includes(pageKey)));
+  }, [presencePeople, userId, pageKey]);
 
   // Teammates who can be @mentioned.
   const refreshMembers = useCallback(() => {
@@ -664,6 +693,18 @@ export function MettleComments({ supabaseUrl, supabaseKey, project, page, getSta
             <button className="mc-tool mc-tool-icon" onClick={() => setDialog("invite")} title="Invite a teammate" aria-label="Invite a teammate">
               <IconUserPlus />
             </button>
+            {viewers.length > 0 && (
+              <div
+                className="mc-viewers"
+                title={`Also here: ${viewers.map((v) => v.name).join(", ")}`}
+                aria-label={`Also on this page: ${viewers.map((v) => v.name).join(", ")}`}
+              >
+                {viewers.slice(0, 3).map((v) => (
+                  <Avatar key={v.id} author={v} />
+                ))}
+                {viewers.length > 3 && <span className="mc-avatar mc-more">+{viewers.length - 3}</span>}
+              </div>
+            )}
             <button className="mc-me" onClick={() => setDialog("profile")} title={`${user.name} · ${user.email}`}>
               <Avatar author={user} />
               {!connected && <i className="mc-offline" title="Reconnecting…" />}
